@@ -4,9 +4,63 @@
  */
 
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const logger = require('../utils/logger');
 const hubspotService = require('../services/hubspot');
+
+/**
+ * Middleware to validate Vapi webhook signatures
+ * Prevents webhook spoofing attacks when VAPI_WEBHOOK_SECRET is configured
+ * Uses timing-safe comparison to prevent timing attacks
+ */
+const validateVapiSignature = (req, res, next) => {
+  // Skip validation if secret is not configured or in non-production
+  if (process.env.NODE_ENV !== 'production' || !process.env.VAPI_WEBHOOK_SECRET) {
+    return next();
+  }
+
+  const signature = req.headers['x-vapi-signature'];
+  
+  if (!signature) {
+    logger.warn('Missing Vapi signature header');
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  // Validate signature format (should be 64 char hex string for SHA256)
+  if (typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) {
+    logger.warn('Invalid Vapi signature format');
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  // Use the raw body if available, otherwise stringify the parsed body
+  // Note: Raw body should be captured by express.json() with verify option in server.js
+  const payload = req.rawBody || JSON.stringify(req.body);
+  const expected = crypto
+    .createHmac('sha256', process.env.VAPI_WEBHOOK_SECRET)
+    .update(payload)
+    .digest('hex');
+
+  // Use timing-safe comparison to prevent timing attacks
+  try {
+    const signatureBuffer = Buffer.from(signature, 'hex');
+    const expectedBuffer = Buffer.from(expected, 'hex');
+    
+    if (signatureBuffer.length !== expectedBuffer.length || 
+        !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)) {
+      logger.warn('Invalid Vapi webhook signature');
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+  } catch (error) {
+    logger.warn('Vapi signature validation error:', error.message);
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  next();
+};
+
+// Apply signature validation to all Vapi routes
+router.use(validateVapiSignature);
 
 /**
  * Main webhook endpoint for Vapi events

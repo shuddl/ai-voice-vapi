@@ -13,6 +13,35 @@ const businessHoursService = require('../services/business-hours');
 const VoiceResponse = twilio.twiml.VoiceResponse;
 
 /**
+ * Middleware to validate Twilio webhook signatures
+ * Prevents webhook spoofing attacks in production
+ */
+const validateTwilioSignature = (req, res, next) => {
+  // Skip validation in non-production environments
+  if (process.env.NODE_ENV !== 'production') {
+    return next();
+  }
+
+  const signature = req.headers['x-twilio-signature'];
+  const url = process.env.WEBHOOK_BASE_URL + req.originalUrl;
+
+  if (!signature) {
+    logger.warn('Missing Twilio signature header');
+    return res.status(403).send('Forbidden');
+  }
+
+  if (!twilioService.validateWebhookSignature(signature, url, req.body)) {
+    logger.warn('Invalid Twilio webhook signature');
+    return res.status(403).send('Forbidden');
+  }
+
+  next();
+};
+
+// Apply signature validation to all Twilio routes
+router.use(validateTwilioSignature);
+
+/**
  * Main voice webhook - handles incoming calls
  * This is the entry point for all inbound calls
  */

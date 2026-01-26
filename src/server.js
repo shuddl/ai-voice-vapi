@@ -27,8 +27,13 @@ app.use(morgan('combined', {
   stream: { write: (message) => logger.info(message.trim()) }
 }));
 
-// Parse JSON bodies
-app.use(express.json());
+// Parse JSON bodies with raw body capture for webhook signature validation
+app.use(express.json({
+  verify: (req, res, buf) => {
+    // Store raw body for webhook signature validation
+    req.rawBody = buf.toString();
+  }
+}));
 
 // Parse URL-encoded bodies (for Twilio webhooks)
 app.use(express.urlencoded({ extended: true }));
