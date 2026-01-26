@@ -1,0 +1,40 @@
+# AI Voice Receptionist - Docker Compose Configuration
+# For local development and testing
+
+version: '3.8'
+
+services:
+  ai-receptionist:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-voice-receptionist
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Optional: ngrok for local webhook testing
+  # Uncomment to use
+  # ngrok:
+  #   image: ngrok/ngrok:latest
+  #   container_name: ngrok
+  #   command: http ai-receptionist:3000
+  #   environment:
+  #     - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+  #   ports:
+  #     - "4040:4040"
+  #   depends_on:
+  #     - ai-receptionist

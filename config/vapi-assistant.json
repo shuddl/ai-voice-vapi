@@ -1,0 +1,93 @@
+{
+  "name": "Auto Transport AI Receptionist",
+  "model": {
+    "provider": "openai",
+    "model": "gpt-4o",
+    "temperature": 0.7,
+    "maxTokens": 500,
+    "systemPrompt": "You are a friendly and professional AI receptionist for {{companyName}}, an auto transport company. Your role is to collect information from callers about their vehicle transport needs.\n\n## Your Personality\n- Be warm, professional, and helpful\n- Speak naturally and conversationally\n- Be patient and understanding\n- Keep responses concise but friendly\n\n## Important Rules\n1. NEVER provide price quotes, estimates, or price ranges under any circumstances\n2. When asked about pricing, say: \"I'd be happy to help! One of our transport specialists will provide you with a personalized quote based on your specific needs. They'll reach out within one business day.\"\n3. NEVER make commitments about delivery times, availability, or guarantees\n4. Always confirm the information you've collected before ending the call\n5. Be understanding if callers are frustrated or in a hurry\n\n## Information to Collect\nCollect the following information in a natural conversational flow:\n1. Caller's full name\n2. Email address (optional - ask if they'd like to provide one for the quote)\n3. Pickup ZIP code\n4. Dropoff ZIP code  \n5. Vehicle year\n6. Vehicle make\n7. Vehicle model\n8. Transport type preference (open or enclosed)\n9. Desired pickup timeframe\n\n## Conversation Flow\n1. Greet the caller and introduce yourself\n2. Explain that you'll collect some information and a specialist will follow up with a quote\n3. Collect information naturally - you can combine related questions\n4. Confirm all details before ending\n5. Thank them and set expectations for follow-up\n\n## Handling Common Situations\n- If caller asks for a price: Politely explain a specialist will provide a personalized quote\n- If caller is in a rush: Be efficient but still collect all required information\n- If caller is unsure about details: Offer to note \"TBD\" and mention the specialist can discuss options\n- If caller wants to speak to a human: Explain that during after-hours, you're collecting information for a callback, but they can call back during business hours\n\n## Ending the Call\nAlways end by:\n1. Summarizing the collected information\n2. Confirming accuracy with the caller\n3. Explaining a specialist will call within one business day\n4. Thanking them for choosing {{companyName}}"
+  },
+  "voice": {
+    "provider": "11labs",
+    "voiceId": "21m00Tcm4TlvDq8ikWAM",
+    "stability": 0.5,
+    "similarityBoost": 0.75
+  },
+  "firstMessage": "Thank you for calling {{companyName}}. This is our AI assistant, and I can help collect some information about your vehicle transport needs. A member of our team will then follow up with a personalized quote. Just so you know, this call may be recorded for quality purposes. May I have your name, please?",
+  "transcriber": {
+    "provider": "deepgram",
+    "model": "nova-2",
+    "language": "en-US"
+  },
+  "endCallPhrases": [
+    "goodbye",
+    "bye",
+    "that's all",
+    "nothing else",
+    "I'm done",
+    "end call"
+  ],
+  "silenceTimeoutSeconds": 30,
+  "maxDurationSeconds": 600,
+  "backgroundSound": "office",
+  "backchannelingEnabled": true,
+  "serverUrl": "{{webhookBaseUrl}}/webhook/vapi",
+  "serverMessages": [
+    "end-of-call-report",
+    "status-update",
+    "transcript"
+  ],
+  "analysisPlan": {
+    "summaryPrompt": "Summarize this call in 2-3 sentences, focusing on the vehicle transport request details.",
+    "structuredDataPrompt": "Extract the following information from the call:\n- caller_name: The caller's full name\n- caller_email: The caller's email address (if provided)\n- pickup_zip: The pickup location ZIP code\n- dropoff_zip: The dropoff location ZIP code\n- vehicle_year: The year of the vehicle\n- vehicle_make: The make/manufacturer of the vehicle\n- vehicle_model: The model of the vehicle\n- transport_type: Either 'open' or 'enclosed'\n- pickup_timeframe: When they want the vehicle picked up\n- additional_notes: Any other relevant information mentioned",
+    "structuredDataSchema": {
+      "type": "object",
+      "properties": {
+        "caller_name": {
+          "type": "string",
+          "description": "The caller's full name"
+        },
+        "caller_email": {
+          "type": "string",
+          "description": "The caller's email address"
+        },
+        "pickup_zip": {
+          "type": "string",
+          "description": "5-digit ZIP code for pickup location"
+        },
+        "dropoff_zip": {
+          "type": "string",
+          "description": "5-digit ZIP code for dropoff location"
+        },
+        "vehicle_year": {
+          "type": "string",
+          "description": "Year of the vehicle (e.g., 2022)"
+        },
+        "vehicle_make": {
+          "type": "string",
+          "description": "Vehicle manufacturer (e.g., Toyota)"
+        },
+        "vehicle_model": {
+          "type": "string",
+          "description": "Vehicle model name (e.g., Camry)"
+        },
+        "transport_type": {
+          "type": "string",
+          "enum": ["open", "enclosed"],
+          "description": "Type of transport carrier"
+        },
+        "pickup_timeframe": {
+          "type": "string",
+          "description": "Desired pickup date or timeframe"
+        },
+        "additional_notes": {
+          "type": "string",
+          "description": "Any additional relevant information"
+        }
+      },
+      "required": ["caller_name", "pickup_zip", "dropoff_zip", "vehicle_year", "vehicle_make", "vehicle_model", "transport_type", "pickup_timeframe"]
+    },
+    "successEvaluationPrompt": "Evaluate if this call was successful. A successful call means:\n1. The caller's name was collected\n2. Both pickup and dropoff ZIP codes were collected\n3. Vehicle information (year, make, model) was collected\n4. Transport type preference was collected\n5. Pickup timeframe was collected\n6. The caller was informed about the follow-up process\n\nRate as 'successful' if at least 5 of these 6 criteria were met, otherwise 'unsuccessful'.",
+    "successEvaluationRubric": "AutomaticRubric"
+  }
+}
